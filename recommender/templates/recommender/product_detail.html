@@ -1,0 +1,143 @@
+{% extends "recommender/base.html" %}
+{% block title %}{{ product.title }} — Product Detail{% endblock %}
+
+{% block content %}
+  <style>
+    .fab-product-tab {
+      position: fixed; top: 45%; right: 0; transform: translateY(-50%); z-index: 110;
+      background: var(--accent); color: #0f172a; font-weight: 700;
+      padding: 0.7rem 0.85rem; border-radius: 10px 0 0 10px;
+      box-shadow: -4px 4px 16px rgba(0,0,0,0.35); border: none; cursor: pointer;
+    }
+    .side-tab-drawer {
+      position: fixed; top: 0; left: -460px; width: min(440px, 100vw); height: 100vh;
+      background: var(--panel); border-right: 2px solid var(--accent); padding: 1.15rem;
+      overflow-y: auto; z-index: 145; transition: left 0.25s ease;
+    }
+    .side-tab-drawer.open { left: 0; }
+  </style>
+
+  <button class="fab-product-tab" onclick="toggleProductSideTab(true)">🧠 ML Behavior Tab</button>
+
+  <aside id="product-side-drawer" class="side-tab-drawer">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.8rem;">
+      <div>
+        <span class="badge">Past Behavior Predictions</span>
+        <h2 style="margin:0;">ML Accuracy &amp; Personal Picks</h2>
+      </div>
+      <button class="btn-view" onclick="toggleProductSideTab(false)">Close</button>
+    </div>
+    <div class="kpi-grid">
+      <div class="kpi-box"><div class="meta">Match Accuracy</div><div class="kpi-val">{{ alignment.match_accuracy }}%</div></div>
+      <div class="kpi-box"><div class="meta">Behavior Align</div><div class="kpi-val">{{ alignment.behavior_alignment }}%</div></div>
+    </div>
+    <p class="meta" style="margin-bottom:0.85rem;color:var(--text);">{{ alignment.summary }}</p>
+    <h2>Recommended From Your History</h2>
+    <div class="log-list">
+      {% for r in personal_recs %}
+        <div class="log-item">
+          <div style="display:flex;align-items:center;gap:0.55rem;">
+            <img class="prod-img-sm" src="{{ r.product.get_image }}" onerror="this.src='https://placehold.co/480x320/1e293b/38bdf8?text=Product'" alt="{{ r.product.title }}" onerror="this.style.display='none'">
+            <div>
+              <a class="prod-title-link" href="{% url 'recommender:product_detail' r.product.id %}">{{ r.product.title }}</a>
+              <div class="meta">{{ r.product.category }} · Score: {{ r.score }}</div>
+            </div>
+          </div>
+          <span class="price">${{ r.product.price }}</span>
+        </div>
+      {% endfor %}
+    </div>
+  </aside>
+
+  <div style="margin-bottom:0.85rem;">
+    <a href="{% url 'recommender:dashboard' %}" class="btn btn-filter">← Back to Catalog</a>
+  </div>
+
+  <div class="card" style="margin-bottom:1.2rem;">
+    <div class="grid-2">
+      <div>
+        <img class="prod-img" style="height:340px;object-fit:contain;background:#fff;" src="{{ product.get_image }}" onerror="this.src='https://placehold.co/480x320/1e293b/38bdf8?text=Product'" alt="{{ product.title }}" onerror="this.src='https://via.placeholder.com/400x400?text=Product'">
+      </div>
+      <div>
+        <span class="badge">{{ product.category }}</span>
+        <h1>{{ product.title }}</h1>
+        <p class="meta" style="margin-bottom:0.7rem;">
+          Brand: <strong>{{ product.brand }}</strong> · ASIN: {{ product.asin }} ·
+          <span class="stars">★</span> {{ product.rating }} ({{ product.review_count }} reviews)
+        </p>
+        <div class="price" style="font-size:1.5rem;margin-bottom:0.7rem;">${{ product.price }}</div>
+        <p style="color:var(--muted);margin-bottom:0.7rem;">{{ product.description }}</p>
+        <p class="meta" style="margin-bottom:1rem;">Tags: {{ product.tags }}</p>
+        <div class="btn-row">
+          <form method="post" action="{% url 'recommender:add_to_cart' product.id %}" style="display:inline;">
+            {% csrf_token %}
+            <button type="submit" class="btn-cart">Add to Cart</button>
+          </form>
+          <a href="{% url 'recommender:checkout' %}" class="btn btn-buy">Go to Checkout</a>
+          <button class="btn-view" onclick="toggleProductSideTab(true)">Open ML Side-Tab</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card" style="margin-bottom:1.2rem;">
+    <h2>ML Model Prediction Analysis</h2>
+    <div class="kpi-grid">
+      <div class="kpi-box"><div class="meta">Avg Similarity</div><div class="kpi-val">{{ analysis_summary.avg_similarity_pct }}%</div></div>
+      <div class="kpi-box"><div class="meta">Category Match</div><div class="kpi-val">{{ analysis_summary.category_match_pct }}%</div></div>
+      <div class="kpi-box"><div class="meta">Confidence</div><div class="kpi-val">{{ analysis_summary.model_confidence }}</div></div>
+    </div>
+    <p>{{ analysis_summary.summary }}</p>
+  </div>
+
+  <div class="card">
+    <h2>Recommended Similar Products</h2>
+    <div class="products-grid">
+      {% for item in similar_products %}
+        <div class="product-card">
+          <div>
+            <a href="{% url 'recommender:product_detail' item.product.id %}">
+              <img class="prod-img" src="{{ item.product.get_image }}" onerror="this.src='https://placehold.co/480x320/1e293b/38bdf8?text=Product'" alt="{{ item.product.title }}" onerror="this.src='https://via.placeholder.com/200x170?text=No+Image'">
+            </a>
+            <span class="badge">{{ item.product.category }}</span>
+            <a class="prod-title-link" href="{% url 'recommender:product_detail' item.product.id %}">{{ item.product.title }}</a>
+            <div class="meta">Similarity: {{ item.similarity_pct }}%</div>
+            <div class="meta">{{ item.analysis }}</div>
+          </div>
+          <div class="price">${{ item.product.price }}</div>
+        </div>
+      {% endfor %}
+    </div>
+  </div>
+
+  <script>
+    function toggleProductSideTab(open) {
+      document.getElementById('product-side-drawer').classList.toggle('open', open);
+    }
+  </script>
+
+  <!-- NEW: Collaborative Filtering Section -->
+  {% if collaborative_products %}
+  <div class="card" style="margin-top:1.2rem;">
+    <h2>👥 Customers Also Interacted With</h2>
+    <p class="meta" style="margin-bottom:0.85rem;">Based on collaborative filtering (what other users viewed around the same time).</p>
+    <div class="products-grid">
+      {% for item in collaborative_products %}
+        <div class="product-card">
+          <div>
+            <a href="{% url 'recommender:product_detail' item.product.id %}">
+              <img class="prod-img" src="{{ item.product.get_image }}" onerror="this.src='https://placehold.co/480x320/1e293b/38bdf8?text=Product'" alt="{{ item.product.title }}">
+            </a>
+            <span class="badge">{{ item.product.category }}</span>
+            <a class="prod-title-link" href="{% url 'recommender:product_detail' item.product.id %}">{{ item.product.title }}</a>
+            <div class="meta">Co-occurrence Score: {{ item.similarity_pct }}%</div>
+            <div class="meta">{{ item.analysis }}</div>
+          </div>
+          <div class="price">${{ item.product.price }}</div>
+        </div>
+      {% endfor %}
+    </div>
+  </div>
+  {% endif %}
+
+{% endblock %}

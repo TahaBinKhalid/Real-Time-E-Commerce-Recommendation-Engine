@@ -1,0 +1,121 @@
+{% extends "recommender/base.html" %}
+{% block title %}Simulated Checkout — Real-Time Recommendation Engine{% endblock %}
+
+{% block content %}
+  <h1>Simulated Checkout</h1>
+  <p class="subtitle">Demo checkout only (no real payment or external order is placed). Confirming an order updates your behavior history and recommends products similar to what you bought.</p>
+
+  <div class="grid-2" style="margin-bottom:1.25rem;">
+    <div class="card">
+      <h2>Cart Items</h2>
+      {% if cart_items %}
+        <table>
+          <thead>
+            <tr><th>Product</th><th>Category</th><th>Qty</th><th>Subtotal</th></tr>
+          </thead>
+          <tbody>
+            {% for item in cart_items %}
+              <tr>
+                <td>
+                  <div style="display:flex; align-items:center; gap:0.5rem;">
+                    <img class="prod-img-sm" src="{{ item.product.get_image }}" onerror="this.src='https://placehold.co/480x320/1e293b/38bdf8?text=Product'" alt="{{ item.product.title }}" />
+                    <a class="prod-title-link" href="{% url 'recommender:product_detail' item.product.id %}">{{ item.product.title }}</a>
+                  </div>
+                </td>
+                <td><span class="badge">{{ item.product.category }}</span></td>
+                <td>{{ item.qty }}</td>
+                <td class="price">${{ item.line_total }}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      {% else %}
+        <p class="meta">Your cart is currently empty. Add items below or click Confirm Simulated Order to test with a top catalog item.</p>
+      {% endif %}
+    </div>
+
+    <div class="card">
+      <h2>Order Summary</h2>
+      <div class="kpi-box" style="margin-bottom:0.85rem;">
+        <div class="meta">Simulated Total</div>
+        <div class="kpi-val">${{ cart_total }}</div>
+      </div>
+      <button class="btn-buy" style="width:100%; padding:0.65rem;" onclick="runCheckoutConfirm()">
+        Confirm Order (Simulated)
+      </button>
+    </div>
+  </div>
+
+  <div id="post-checkout-box" class="card" style="margin-bottom:1.25rem; border-color:var(--accent-2); {% if not similar_bought %}display:none;{% endif %}">
+    <span class="badge badge-best">Post-Order Recommendations</span>
+    <h2>Products Similar to What You Bought</h2>
+    <p id="co-summary" class="meta" style="margin-bottom:0.85rem; color:var(--text);">
+      {% if last_order %}{{ last_order.summary }}{% endif %}
+    </p>
+    <div id="co-similar-grid" class="products-grid">
+      {% for s in similar_bought %}
+        <div class="product-card">
+          <div>
+            <a href="{% url 'recommender:product_detail' s.product.id %}">
+              <img class="prod-img" src="{{ s.product.get_image }}" alt="{{ s.product.title }}" />
+            </a>
+            <span class="badge" style="margin-top:0.5rem;">{{ s.product.category }}</span>
+            <div><a class="prod-title-link" href="{% url 'recommender:product_detail' s.product.id %}">{{ s.product.title }}</a></div>
+            <div class="meta">Match Similarity: {{ s.similarity_pct }}%</div>
+          </div>
+          <div class="price">${{ s.product.price }}</div>
+        </div>
+      {% endfor %}
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Quick-Add Products to Cart</h2>
+    <div class="products-grid">
+      {% for p in sample_products %}
+        <div class="product-card">
+          <div>
+            <a href="{% url 'recommender:product_detail' p.id %}">
+              <img class="prod-img" src="{{ p.get_image }}" alt="{{ p.title }}" />
+            </a>
+            <span class="badge" style="margin-top:0.5rem;">{{ p.category }}</span>
+            <div><a class="prod-title-link" href="{% url 'recommender:product_detail' p.id %}">{{ p.title }}</a></div>
+          </div>
+          <div>
+            <div class="price" style="margin-bottom:0.4rem;">${{ p.price }}</div>
+            <form method="post" action="{% url 'recommender:add_to_cart' p.id %}">
+              {% csrf_token %}
+              <button type="submit" class="btn-cart">+ Add to Cart</button>
+            </form>
+          </div>
+        </div>
+      {% endfor %}
+    </div>
+  </div>
+
+  <script>
+    async function runCheckoutConfirm() {
+      const res = await fetch("{% url 'recommender:confirm_order' %}", {
+        method: "POST",
+        headers: { "X-CSRFToken": getCookie("csrftoken"), "X-Requested-With": "XMLHttpRequest" }
+      });
+      if (!res.ok) return;
+      const d = await res.json();
+
+      document.getElementById("post-checkout-box").style.display = "block";
+      document.getElementById("co-summary").textContent = d.metrics.summary;
+      document.getElementById("co-similar-grid").innerHTML = (d.similar_to_bought || []).map(item => `
+        <div class="product-card">
+          <div>
+            <a href="/product/${item.id}/"><img class="prod-img" src="${item.image}" alt="${item.title}" /></a>
+            <span class="badge" style="margin-top:0.5rem;">${item.category}</span>
+            <div><a class="prod-title-link" href="/product/${item.id}/">${item.title}</a></div>
+            <div class="meta">Match Similarity: ${item.similarity_pct}%</div>
+          </div>
+          <div class="price">$${item.price}</div>
+        </div>
+      `).join("");
+      showToast("Simulated order confirmed! Showing similar products.");
+    }
+  </script>
+{% endblock %}

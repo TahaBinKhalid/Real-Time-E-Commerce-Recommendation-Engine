@@ -1,0 +1,349 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>{% block title %}Real-Time Recommendation Engine{% endblock %}</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <style>
+    :root {
+      --bg: #0b1120;
+      --panel: #111827;
+      --panel-2: #1f2937;
+      --panel-3: #263244;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-2: #22c55e;
+      --accent-3: #a78bfa;
+      --warn: #f59e0b;
+      --danger: #ef4444;
+      --border: #1e293b;
+      --border-2: #334155;
+      --glow: 0 0 24px rgba(56, 189, 248, 0.18);
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Inter', system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: radial-gradient(1200px 600px at 10% -10%, rgba(56,189,248,0.08), transparent),
+                  radial-gradient(800px 400px at 90% 10%, rgba(34,197,94,0.06), transparent),
+                  var(--bg);
+      color: var(--text);
+      line-height: 1.55;
+      min-height: 100vh;
+    }
+    /* ---------- NAV ---------- */
+    nav {
+      background: rgba(17, 24, 39, 0.85);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+      padding: 0.7rem 1.5rem;
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 1rem; flex-wrap: wrap;
+      position: sticky; top: 0; z-index: 100;
+    }
+    .brand {
+      font-weight: 800; font-size: 1.05rem; color: var(--accent);
+      text-decoration: none; display: flex; align-items: center; gap: 0.5rem;
+      letter-spacing: 0.3px;
+    }
+    .brand-dot {
+      width: 10px; height: 10px; border-radius: 50%; background: var(--accent-2);
+      box-shadow: 0 0 12px var(--accent-2);
+    }
+    .nav-links { display: flex; gap: 0.25rem; flex-wrap: wrap; align-items: center; }
+    .nav-links a {
+      color: var(--muted); text-decoration: none; font-weight: 500;
+      padding: 0.4rem 0.7rem; border-radius: 6px; font-size: 0.86rem;
+      transition: all 0.15s;
+    }
+    .nav-links a:hover, .nav-links a.active { color: var(--text); background: var(--panel-2); }
+    .nav-links a.active { box-shadow: inset 0 -2px 0 var(--accent); }
+    .nav-cart {
+      background: var(--accent-2); color: #052e16 !important; font-weight: 700 !important;
+      padding: 0.4rem 0.75rem !important;
+    }
+    /* ---------- LAYOUT ---------- */
+    .container { max-width: 1400px; margin: 1.4rem auto; padding: 0 1.5rem 5rem; }
+    h1 { font-size: 1.55rem; margin-bottom: 0.3rem; letter-spacing: -0.3px; }
+    h2 { font-size: 1.1rem; margin-bottom: 0.75rem; display: flex; align-items: center; gap: 0.5rem; }
+    h2::before {
+      content: ''; display: inline-block; width: 3px; height: 16px; border-radius: 2px;
+      background: linear-gradient(180deg, var(--accent), var(--accent-3));
+    }
+    .subtitle { color: var(--muted); font-size: 0.9rem; margin-bottom: 1.15rem; }
+    .card {
+      background: linear-gradient(180deg, rgba(31,41,55,0.6), rgba(17,24,39,0.6));
+      border: 1px solid var(--border);
+      border-radius: 12px; padding: 1.1rem;
+      box-shadow: 0 4px 24px rgba(0,0,0,0.25);
+    }
+    .grid-2 { display: grid; grid-template-columns: 2fr 1fr; gap: 1.2rem; align-items: start; }
+    .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 1rem; }
+    @media (max-width: 900px) { .grid-2 { grid-template-columns: 1fr; } }
+
+    /* ---------- PRODUCT GRID ---------- */
+    .products-grid {
+      display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 1rem;
+    }
+    .product-card {
+      background: var(--panel-2); border: 1px solid var(--border-2);
+      border-radius: 10px; padding: 0.8rem;
+      display: flex; flex-direction: column; justify-content: space-between; gap: 0.6rem;
+      transition: transform 0.18s, box-shadow 0.18s, border-color 0.18s;
+      position: relative; overflow: hidden;
+    }
+    .product-card:hover {
+      transform: translateY(-3px);
+      box-shadow: 0 12px 32px rgba(0,0,0,0.45), var(--glow);
+      border-color: var(--accent);
+    }
+    .prod-img {
+      width: 100%; height: 170px; object-fit: cover; border-radius: 8px;
+      background: #0b1120; border: 1px solid var(--border);
+    }
+    .prod-img-sm {
+      width: 56px; height: 42px; object-fit: cover; border-radius: 5px;
+      background: #0b1120; border: 1px solid var(--border); flex-shrink: 0;
+    }
+    .prod-title-link { color: var(--text); text-decoration: none; font-weight: 700; font-size: 0.92rem; display: block; margin-top: 0.35rem; }
+    .prod-title-link:hover { color: var(--accent); }
+    .badge {
+      display: inline-block; font-size: 0.68rem; padding: 0.15rem 0.55rem;
+      border-radius: 999px; background: rgba(56, 189, 248, 0.15);
+      color: var(--accent); margin-bottom: 0.25rem; font-weight: 600;
+      text-transform: uppercase; letter-spacing: 0.4px;
+    }
+    .badge-best { background: rgba(34, 197, 94, 0.18); color: #4ade80; }
+    .badge-warn { background: rgba(245, 158, 11, 0.18); color: #fbbf24; }
+    .badge-danger { background: rgba(239, 68, 68, 0.18); color: #f87171; }
+    .badge-purple { background: rgba(167, 139, 250, 0.18); color: #c4b5fd; }
+    .price { font-weight: 800; color: var(--accent-2); font-size: 1.02rem; }
+    .meta { font-size: 0.78rem; color: var(--muted); }
+    .stars { color: var(--warn); letter-spacing: 1px; }
+
+    /* ---------- BUTTONS ---------- */
+    .btn-row { display: flex; gap: 0.35rem; flex-wrap: wrap; }
+    button, .btn {
+      border: none; border-radius: 6px; padding: 0.4rem 0.7rem;
+      font-size: 0.8rem; font-weight: 600; cursor: pointer;
+      text-decoration: none; display: inline-block; transition: filter 0.15s;
+    }
+    button:hover, .btn:hover { filter: brightness(1.12); }
+    .btn-view { background: var(--panel-3); color: #f8fafc; border: 1px solid var(--border-2); }
+    .btn-cart { background: #0284c7; color: #fff; }
+    .btn-buy { background: #16a34a; color: #fff; }
+    .btn-filter { background: var(--panel-2); color: var(--text); border: 1px solid var(--border-2); }
+    .btn-filter.active { background: var(--accent); color: #0f172a; border-color: var(--accent); }
+
+    /* ---------- TABLES ---------- */
+    table { width: 100%; border-collapse: collapse; font-size: 0.84rem; }
+    th, td { padding: 0.6rem 0.65rem; border-bottom: 1px solid var(--border); text-align: left; vertical-align: middle; }
+    th {
+      color: var(--muted); font-weight: 600; font-size: 0.74rem;
+      text-transform: uppercase; letter-spacing: 0.5px;
+      background: rgba(15, 23, 42, 0.5);
+    }
+    tr:hover td { background: rgba(56, 189, 248, 0.03); }
+
+    /* ---------- LOGS ---------- */
+    .log-list { list-style: none; display: flex; flex-direction: column; gap: 0.45rem; font-size: 0.83rem; }
+    .log-item {
+      background: var(--panel-2); padding: 0.5rem 0.7rem; border-radius: 8px;
+      display: flex; justify-content: space-between; gap: 0.5rem; align-items: center;
+      border: 1px solid var(--border);
+    }
+
+    /* ---------- KPI ---------- */
+    .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(165px, 1fr)); gap: 0.75rem; margin-bottom: 1rem; }
+    .kpi-box {
+      background: linear-gradient(135deg, rgba(31,41,55,0.9), rgba(17,24,39,0.9));
+      border: 1px solid var(--border-2); border-radius: 10px; padding: 0.8rem;
+      position: relative; overflow: hidden;
+    }
+    .kpi-box::after {
+      content: ''; position: absolute; bottom: 0; left: 0; height: 3px; width: 40%;
+      background: linear-gradient(90deg, var(--accent), transparent);
+    }
+    .kpi-val { font-size: 1.45rem; font-weight: 800; color: var(--accent); letter-spacing: -0.5px; }
+    .kpi-trend { font-size: 0.72rem; color: var(--accent-2); font-weight: 600; }
+
+    /* ---------- CHARTS ---------- */
+    .chart-card { background: var(--panel-2); border: 1px solid var(--border-2); border-radius: 10px; padding: 0.9rem; }
+    canvas { max-height: 280px; }
+
+    /* ---------- FAB / DRAWERS ---------- */
+    .fab-analytics {
+      position: fixed; bottom: 1.25rem; right: 1.25rem; z-index: 120;
+      background: linear-gradient(135deg, #0284c7, #16a34a); color: #fff;
+      padding: 0.8rem 1.15rem; border-radius: 999px; font-weight: 700; font-size: 0.86rem;
+      box-shadow: 0 10px 32px rgba(0,0,0,0.5), 0 0 24px rgba(56,189,248,0.35);
+      border: 1px solid rgba(255,255,255,0.18);
+    }
+    .drawer-backdrop { position: fixed; inset: 0; background: rgba(2,6,23,0.7); display: none; z-index: 130; }
+    .drawer-panel {
+      position: fixed; top: 0; right: -580px; width: min(560px, 100vw); height: 100vh;
+      background: var(--panel); border-left: 1px solid var(--border-2); padding: 1.15rem;
+      overflow-y: auto; z-index: 140; transition: right 0.28s cubic-bezier(.2,.8,.2,1);
+    }
+    .drawer-panel.open { right: 0; }
+    .timeline-item {
+      border-left: 3px solid var(--accent); padding-left: 0.65rem;
+      margin-bottom: 0.55rem; font-size: 0.83rem;
+    }
+    .toast {
+      position: fixed; bottom: 4.5rem; right: 1.25rem; background: var(--accent-2);
+      color: #052e16; font-weight: 700; padding: 0.65rem 1rem; border-radius: 8px;
+      display: none; z-index: 150; box-shadow: 0 8px 24px rgba(0,0,0,0.4);
+    }
+    /* ---------- MISC ---------- */
+    .divider { height: 1px; background: var(--border); margin: 1rem 0; }
+    .hero {
+      background: linear-gradient(120deg, rgba(56,189,248,0.12), rgba(167,139,250,0.08), rgba(34,197,94,0.08));
+      border: 1px solid var(--border-2); border-radius: 14px; padding: 1.5rem;
+      margin-bottom: 1.25rem; position: relative; overflow: hidden;
+    }
+    .hero h1 { font-size: 1.8rem; }
+    .hero .btn-buy { padding: 0.6rem 1.1rem; font-size: 0.9rem; }
+    .empty-state { text-align: center; padding: 2rem; color: var(--muted); }
+    .status-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; }
+    .status-dot.live { background: var(--accent-2); box-shadow: 0 0 8px var(--accent-2); animation: pulse 1.6s infinite; }
+    @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: 0.4; } }
+  </style>
+</head>
+<body>
+  <nav>
+    <a class="brand" href="{% url 'recommender:dashboard' %}"><span class="brand-dot"></span>RecEngine <span style="color:var(--muted);font-weight:500;font-size:0.75rem;">ML</span></a>
+    <div class="nav-links">
+      <a href="{% url 'recommender:dashboard' %}" class="{% if request.resolver_match.url_name == 'dashboard' %}active{% endif %}">Dashboard</a>
+      <a href="{% url 'recommender:trends' %}" class="{% if request.resolver_match.url_name == 'trends' %}active{% endif %}">Trends</a>
+      <a href="{% url 'recommender:evaluation' %}" class="{% if request.resolver_match.url_name == 'evaluation' %}active{% endif %}">ML Evaluation</a>
+      <a href="{% url 'recommender:analytics' %}" class="{% if request.resolver_match.url_name == 'analytics' %}active{% endif %}">Analytics</a>
+      <a href="{% url 'recommender:ml_lab' %}" class="{% if request.resolver_match.url_name == 'ml_lab' %}active{% endif %}">ML Lab</a>
+      <a href="{% url 'recommender:about' %}" class="{% if request.resolver_match.url_name == 'about' %}active{% endif %}">Dataset &amp; Models</a>
+      <a href="{% url 'recommender:checkout' %}" class="nav-cart">🛒 Cart ({{ cart_count|default:0 }})</a>
+    </div>
+  </nav>
+
+  <div class="container">
+    {% block content %}{% endblock %}
+  </div>
+
+  <button class="fab-analytics" onclick="toggleAnalyticsDrawer(true)">📊 Live Analytics</button>
+  <div id="analytics-backdrop" class="drawer-backdrop" onclick="toggleAnalyticsDrawer(false)"></div>
+  <aside id="analytics-drawer" class="drawer-panel">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.9rem;">
+      <div>
+        <span class="badge"><span class="status-dot live"></span>Real-Time Telemetry</span>
+        <h2 style="margin:0;">Analytics &amp; Timeline</h2>
+      </div>
+      <button class="btn-view" onclick="toggleAnalyticsDrawer(false)">Close</button>
+    </div>
+    <div class="kpi-grid">
+      <div class="kpi-box"><div class="meta">Match Accuracy</div><div id="fab-acc" class="kpi-val">-</div></div>
+      <div class="kpi-box"><div class="meta">Behavior Align</div><div id="fab-align" class="kpi-val">-</div></div>
+      <div class="kpi-box"><div class="meta">Cart Rate</div><div id="fab-cart-rate" class="kpi-val">-</div></div>
+      <div class="kpi-box"><div class="meta">Order Conv.</div><div id="fab-conv-rate" class="kpi-val">-</div></div>
+    </div>
+    <div class="chart-card" style="margin-bottom:0.9rem;">
+      <div class="meta" style="margin-bottom:0.35rem;">Model Test Accuracy Comparison</div>
+      <canvas id="fabModelChart" height="150"></canvas>
+    </div>
+    <div class="chart-card" style="margin-bottom:0.9rem;">
+      <div class="meta" style="margin-bottom:0.35rem;">Category Affinity Distribution</div>
+      <canvas id="fabCatChart" height="140"></canvas>
+    </div>
+    <h2 style="margin-top:0.5rem;">Recommendation Timeline</h2>
+    <div id="fab-timeline"></div>
+    <h2 style="margin-top:0.9rem;">Top ML Recommendations</h2>
+    <div id="fab-recs" class="log-list"></div>
+  </aside>
+
+  <div id="toast" class="toast"></div>
+
+  <script>
+    let modelChartInst = null, catChartInst = null;
+
+    function getCookie(name) {
+      let v = null;
+      if (document.cookie) for (const raw of document.cookie.split(';')) {
+        const c = raw.trim();
+        if (c.startsWith(name + '=')) { v = decodeURIComponent(c.slice(name.length + 1)); break; }
+      }
+      return v;
+    }
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg; el.style.display = 'block';
+      clearTimeout(window._t); window._t = setTimeout(() => el.style.display = 'none', 2400);
+    }
+    async function toggleAnalyticsDrawer(open) {
+      const panel = document.getElementById('analytics-drawer');
+      const back = document.getElementById('analytics-backdrop');
+      if (open) { panel.classList.add('open'); back.style.display = 'block'; await refreshFloatingAnalytics(); }
+      else { panel.classList.remove('open'); back.style.display = 'none'; }
+    }
+    async function refreshFloatingAnalytics() {
+      try {
+        const res = await fetch("{% url 'recommender:analytics_summary_api' %}");
+        if (!res.ok) return;
+        const d = await res.json();
+        document.getElementById('fab-acc').textContent = `${d.alignment.match_accuracy}%`;
+        document.getElementById('fab-align').textContent = `${d.alignment.behavior_alignment}%`;
+        document.getElementById('fab-cart-rate').textContent = `${d.kpis.cart_rate_pct}%`;
+        document.getElementById('fab-conv-rate').textContent = `${d.kpis.order_conv_rate_pct}%`;
+
+        if (modelChartInst) modelChartInst.destroy();
+        modelChartInst = new Chart(document.getElementById('fabModelChart'), {
+          type: 'bar',
+          data: {
+            labels: d.models.map(m => m.name.split(' ').slice(0, 2).join(' ')),
+            datasets: [{
+              label: 'Test Accuracy %', data: d.models.map(m => m.test_accuracy),
+              backgroundColor: d.models.map((_, i) => i === 0 ? '#22c55e' : '#38bdf8'),
+              borderRadius: 5
+            }]
+          },
+          options: { plugins: { legend: { display: false } }, scales: {
+            y: { beginAtZero: true, max: 100, grid: { color: '#1e293b' }, ticks: { color: '#94a3b8' } },
+            x: { grid: { display: false }, ticks: { color: '#94a3b8' } }
+          }}
+        });
+
+        const topCats = d.alignment.top_categories || [];
+        if (catChartInst) catChartInst.destroy();
+        catChartInst = new Chart(document.getElementById('fabCatChart'), {
+          type: 'doughnut',
+          data: {
+            labels: topCats.length ? topCats.map(x => x[0]) : ['General'],
+            datasets: [{
+              data: topCats.length ? topCats.map(x => x[1]) : [100],
+              backgroundColor: ['#38bdf8', '#22c55e', '#a78bfa', '#f59e0b', '#f87171', '#c084fc'],
+              borderWidth: 0
+            }]
+          },
+          options: { plugins: { legend: { position: 'bottom', labels: { color: '#94a3b8', font: { size: 10 } } } } }
+        });
+
+        document.getElementById('fab-timeline').innerHTML = (d.timeline || []).map(item => `
+          <div class="timeline-item">
+            <strong>${item.time}</strong> · <span class="badge">${item.event}</span> ${item.product}
+            <span class="meta">(${item.category})</span>
+          </div>`).join('') || `<p class="meta">No events logged yet.</p>`;
+
+        document.getElementById('fab-recs').innerHTML = (d.top_recs || []).map(r => `
+          <div class="log-item">
+            <div style="display:flex;align-items:center;gap:0.55rem;">
+              <img class="prod-img-sm" src="${r.image}" alt="${r.title}" onerror="this.style.display='none'">
+              <div>
+                <a class="prod-title-link" href="/product/${r.id}/">${r.title}</a>
+                <div class="meta">${r.category} · Score: ${r.score}</div>
+              </div>
+            </div>
+            <span class="price">$${r.price}</span>
+          </div>`).join('');
+      } catch (e) { console.warn(e); }
+    }
+  </script>
+</body>
+</html>

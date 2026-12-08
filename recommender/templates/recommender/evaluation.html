@@ -1,0 +1,233 @@
+{% extends "recommender/base.html" %}
+{% block title %}ML Evaluation & Model Selection{% endblock %}
+
+{% block content %}
+  <h1>Multi-Model ML Evaluation &amp; Best Model Selection</h1>
+  <p class="subtitle">
+    Evaluating <strong>{{ models|length }}</strong> models on your catalog &amp; interactions.
+    Selected best: <span class="badge badge-best">{{ best_model_name }}</span>
+  </p>
+
+  <!-- KPI ROW -->
+  <div class="kpi-grid" style="margin-bottom:1rem;">
+    <div class="kpi-box"><div class="meta">Models Evaluated</div><div class="kpi-val">{{ models|length }}</div></div>
+    <div class="kpi-box"><div class="meta">Best Test Accuracy</div><div class="kpi-val">{{ models.0.test_accuracy }}%</div></div>
+    <div class="kpi-box"><div class="meta">Best NDCG</div><div class="kpi-val">{{ models.0.ndcg }}</div></div>
+    <div class="kpi-box"><div class="meta">Fastest Latency</div><div class="kpi-val">{{ models.4.latency_ms|default:3 }} ms</div></div>
+    <div class="kpi-box"><div class="meta">Total Interactions</div><div class="kpi-val">{{ total_interactions }}</div></div>
+  </div>
+
+  <!-- CHART 1 : ACCURACY COMPARISON -->
+  <div class="card" style="margin-bottom:1.2rem;">
+    <h2>📊 Model Accuracy Comparison</h2>
+    <div style="position:relative;height:280px;">
+      <canvas id="evalBar"></canvas>
+    </div>
+    <p class="meta" style="margin-top:0.5rem;">
+      Train score (violet) vs Test accuracy (blue) for all {{ models|length }} models.
+      Higher test accuracy with similar train score → less overfitting.
+    </p>
+  </div>
+
+  <!-- CHART 2 : NDCG vs LATENCY -->
+  <div class="card" style="margin-bottom:1.2rem;">
+    <h2>🎯 NDCG vs Latency Trade-off</h2>
+    <div style="position:relative;height:280px;">
+      <canvas id="evalScatter"></canvas>
+    </div>
+    <p class="meta" style="margin-top:0.5rem;">
+      Ideal models sit in the <strong>top-left</strong> (high NDCG, low latency).
+      Hover any point to see its model name.
+    </p>
+  </div>
+
+  <!-- LEADERBOARD TABLE -->
+  <div class="card" style="margin-bottom:1.2rem;">
+    <h2>🏆 Leaderboard</h2>
+    <table>
+      <thead>
+        <tr>
+          <th>Model</th><th>Family</th><th>Train</th>
+          <th>Test Acc.</th><th>NDCG</th><th>Latency</th><th>Status</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for m in models %}
+          <tr>
+            <td><strong>{{ m.name }}</strong><div class="meta">{{ m.strength }}</div></td>
+            <td><span class="badge badge-purple">{{ m.family }}</span></td>
+            <td>{{ m.train_score }}%</td>
+            <td><strong style="color:var(--accent-2);">{{ m.test_accuracy }}%</strong></td>
+            <td>{{ m.ndcg }}</td>
+            <td>{{ m.latency_ms }} ms</td>
+            <td>
+              {% if m.name == best_model_name %}
+                <span class="badge badge-best">Selected Best</span>
+              {% else %}
+                <span class="badge">Candidate</span>
+              {% endif %}
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  <!-- BEST MODEL RECS -->
+  <div class="card" style="margin-bottom:1.2rem;">
+    <h2>Best Model Recommended Products</h2>
+    <div class="products-grid">
+      {% for r in recommendations %}
+        <div class="product-card">
+          <div>
+            <a href="{% url 'recommender:product_detail' r.product.id %}">
+              <img class="prod-img" src="{{ r.product.get_image }}" onerror="this.src='https://placehold.co/480x320/1e293b/38bdf8?text=Product'"
+                   alt="{{ r.product.title }}" loading="lazy"
+                   onerror="this.onerror=null;this.src='{{ r.product.get_image_svg }}'">
+            </a>
+            <span class="badge">{{ r.product.category }}</span>
+            <a class="prod-title-link" href="{% url 'recommender:product_detail' r.product.id %}">{{ r.product.title }}</a>
+            <div class="meta">Score: {{ r.score }} · {{ r.reason }}</div>
+          </div>
+          <div class="price">${{ r.product.price }}</div>
+        </div>
+      {% empty %}
+        <div class="empty-state">No recommendations yet — interact with some products first.</div>
+      {% endfor %}
+    </div>
+  </div>
+
+  <!-- ITEM SIMILARITY INSPECTOR -->
+  <div class="card">
+    <h2>Item Similarity Inspector</h2>
+    <form method="get" style="margin-bottom:0.85rem;display:flex;gap:0.5rem;align-items:center;flex-wrap:wrap;">
+      <label for="product_id"><strong>Inspect item:</strong></label>
+      <select id="product_id" name="product_id"
+              style="padding:0.4rem;border-radius:6px;background:var(--panel-2);color:var(--text);border:1px solid var(--border);">
+        {% for p in all_products %}
+          <option value="{{ p.id }}" {% if sample_product and p.id == sample_product.id %}selected{% endif %}>{{ p.title }}</option>
+        {% endfor %}
+      </select>
+      <button type="submit" class="btn-cart">Evaluate Item</button>
+    </form>
+
+    {% if analysis_summary %}
+      <p class="meta" style="margin-bottom:0.85rem;color:var(--text);">{{ analysis_summary.summary }}</p>
+    {% endif %}
+
+    <div class="products-grid">
+      {% for item in similar_products %}
+        <div class="product-card">
+          <div>
+            <a href="{% url 'recommender:product_detail' item.product.id %}">
+              <img class="prod-img" src="{{ item.product.get_image }}" onerror="this.src='https://placehold.co/480x320/1e293b/38bdf8?text=Product'" alt=""
+                   onerror="this.onerror=null;this.src='{{ item.product.get_image_svg }}'">
+            </a>
+            <span class="badge">{{ item.product.category }}</span>
+            <a class="prod-title-link" href="{% url 'recommender:product_detail' item.product.id %}">{{ item.product.title }}</a>
+            <div class="meta">Similarity: {{ item.similarity_pct }}%</div>
+          </div>
+          <div class="price">${{ item.product.price }}</div>
+        </div>
+      {% empty %}
+        <div class="empty-state">No similar items found.</div>
+      {% endfor %}
+    </div>
+  </div>
+
+  <!-- ==== CHART.JS ==== -->
+  <script>
+    (function () {
+      // models_json is injected by the view; fallback just in case.
+      const models = {{ models_json|safe }};
+      if (!models || !models.length) {
+        document.getElementById('evalBar').parentElement.innerHTML =
+          '<p class="meta">No model benchmark data available.</p>';
+        document.getElementById('evalScatter').parentElement.innerHTML = '';
+        return;
+      }
+
+      // ---------- Chart 1: Accuracy comparison ----------
+      new Chart(document.getElementById('evalBar'), {
+        type: 'bar',
+        data: {
+          labels: models.map(m => m.name),
+          datasets: [
+            {
+              label: 'Train Score %',
+              data: models.map(m => m.train_score),
+              backgroundColor: '#a78bfa',
+              borderRadius: 6
+            },
+            {
+              label: 'Test Accuracy %',
+              data: models.map(m => m.test_accuracy),
+              backgroundColor: '#38bdf8',
+              borderRadius: 6
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { labels: { color: '#94a3b8' } },
+            tooltip: { callbacks: { label: c => `${c.dataset.label}: ${c.parsed.y}%` } }
+          },
+          scales: {
+            y: {
+              beginAtZero: true, max: 100,
+              grid: { color: '#1e293b' },
+              ticks: { color: '#94a3b8', callback: v => v + '%' }
+            },
+            x: {
+              grid: { display: false },
+              ticks: { color: '#94a3b8', font: { size: 10 } }
+            }
+          }
+        }
+      });
+
+      // ---------- Chart 2: NDCG vs Latency ----------
+      new Chart(document.getElementById('evalScatter'), {
+        type: 'scatter',
+        data: {
+          datasets: [{
+            label: 'Models',
+            data: models.map(m => ({ x: m.latency_ms, y: m.ndcg, _name: m.name })),
+            backgroundColor: models.map((_, i) => i === 0 ? '#22c55e' : '#38bdf8'),
+            pointRadius: 10,
+            pointHoverRadius: 14,
+            pointBorderColor: '#0f172a',
+            pointBorderWidth: 2
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              callbacks: {
+                label: c => `${c.raw._name}: NDCG ${c.raw.y}, ${c.raw.x}ms`
+              }
+            }
+          },
+          scales: {
+            x: {
+              title: { display: true, text: 'Latency (ms)', color: '#94a3b8' },
+              grid: { color: '#1e293b' },
+              ticks: { color: '#94a3b8' }
+            },
+            y: {
+              title: { display: true, text: 'NDCG', color: '#94a3b8' },
+              grid: { color: '#1e293b' },
+              ticks: { color: '#94a3b8' },
+              min: 0.6, max: 1.0
+            }
+          }
+        }
+      });
+    })();
+  </script>
+{% endblock %}

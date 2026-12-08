@@ -1,0 +1,52 @@
+{% extends "recommender/base.html" %}
+{% block title %}Dataset & Models Documentation{% endblock %}
+
+{% block content %}
+  <h1>📚 System Documentation & Benchmarks</h1>
+  <p class="subtitle">Technical overview of the live catalog, engineered features, and model evaluation benchmarks.</p>
+
+  <div class="card" style="margin-bottom:1.2rem;">
+    <h2>1. Live Dataset Overview</h2>
+    <div class="kpi-grid">
+      <div class="kpi-box"><div class="meta">Total Products</div><div class="kpi-val">{{ dataset.total_records }}</div></div>
+      <div class="kpi-box"><div class="meta">Train / Test Split</div><div class="kpi-val">{{ dataset.train_rows }} / {{ dataset.test_rows }}</div></div>
+      <div class="kpi-box"><div class="meta">TF-IDF Vocab Size</div><div class="kpi-val">{{ dataset.tfidf_features }}</div></div>
+      <div class="kpi-box"><div class="meta">Price Range</div><div class="kpi-val">${{ dataset.price_min }}–${{ dataset.price_max }}</div></div>
+    </div>
+    <div class="meta" style="color:var(--text); margin-top:1rem;">
+      <strong>Categories ({{ dataset.category_count }}):</strong> {{ dataset.categories|join:", " }} 
+      <br><strong>Average Catalog Rating:</strong> ★ {{ dataset.avg_rating }}
+    </div>
+  </div>
+
+  <div class="card" style="margin-bottom:1.2rem;">
+    <h2>2. Engineered Features &amp; Real-Time Event Weights</h2>
+    <table>
+      <thead><tr><th>Feature / Signal</th><th>Type</th><th>Role in Pipeline</th></tr></thead>
+      <tbody>
+        <tr><td><strong>Title, Category, Brand, Tags, Description</strong></td><td>Text (N-Grams)</td><td>Vectorized with TF-IDF &amp; TruncatedSVD for content-based similarity.</td></tr>
+        <tr><td><strong>Price, Rating, Review Count, Popularity Score</strong></td><td>Numeric Tabular</td><td>Used in the Hybrid Ranker to balance quality and budget.</td></tr>
+        <tr><td><strong>Interaction Weights</strong></td><td>Behavioral Stream</td><td>Weighted as: view={{ event_weights.view }}, click={{ event_weights.click }}, cart={{ event_weights.cart }}, purchase={{ event_weights.purchase }}.</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="card">
+    <h2>3. Models Used — Training &amp; Testing Results</h2>
+    <table>
+      <thead><tr><th>Model</th><th>Family</th><th>Train Score</th><th>Test Accuracy</th><th>NDCG</th><th>Selection</th></tr></thead>
+      <tbody>
+        {% for m in models %}
+          <tr>
+            <td><strong>{{ m.name }}</strong><div class="meta">{{ m.strength }}</div></td>
+            <td><span class="badge badge-purple">{{ m.family }}</span></td>
+            <td>{{ m.train_score }}%</td>
+            <td><strong style="color:var(--accent-2);">{{ m.test_accuracy }}%</strong></td>
+            <td>{{ m.ndcg }}</td>
+            <td>{% if m.name == best_model_name %}<span class="badge badge-best">Best Model</span>{% else %}<span class="badge">Evaluated</span>{% endif %}</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+{% endblock %}
