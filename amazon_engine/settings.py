@@ -26,7 +26,22 @@ SECRET_KEY = 'django-insecure-1lu!rk_t5w&dcz*xjqa2s%1k^ei1sxhv$$x!x8u%681=hja*p_
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = True
 
-ALLOWED_HOSTS = []
+ALLOWED_HOSTS = [
+    "127.0.0.1",
+    "localhost",
+    "recommendationengine-rose.vercel.app",
+    ".vercel.app",
+]
+
+if os.environ.get("VERCEL_URL"):
+    vercel_host = os.environ["VERCEL_URL"].strip()
+    if vercel_host not in ALLOWED_HOSTS:
+        ALLOWED_HOSTS.append(vercel_host)
+
+CSRF_TRUSTED_ORIGINS = [
+    "https://recommendationengine-rose.vercel.app",
+    "https://*.vercel.app",
+]
 
 
 # Application definition
